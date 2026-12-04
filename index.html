@@ -1,0 +1,1285 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CifraChain — Criptografia Pós-Quântica e em Cadeia no Navegador</title>
+<meta name="description" content="Encripte e decripte textos e arquivos com cadeias de cifras clássicas e pós-quânticas (NIST FIPS 203/204/205) diretamente no navegador.">
+<meta name="theme-color" content="#0b0f14">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<style>
+/* ===== Tema ===== */
+:root{--bg:#0b0f14;--panel:#121922;--panel2:#18212d;--line:#243142;--fg:#e6edf3;--mut:#8b9bb0;--acc:#2ee6a6;--acc2:#1fb5ff;--pqc:#b388ff;--err:#ff5c7a;--warn:#ffc857;--r:10px;--mono:ui-monospace,"JetBrains Mono",Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at 20% -10%,#12302a 0,transparent 40%),radial-gradient(circle at 85% 0%,#1d1638 0,transparent 35%),var(--bg);color:var(--fg);font:15px/1.5 system-ui,"Segoe UI",sans-serif;min-height:100vh}
+header{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 24px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{margin:0;font:700 20px var(--mono);letter-spacing:-.5px}
+header h1 span{color:var(--acc)}
+header small{color:var(--mut)}
+.hdr-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font:600 11px var(--mono);border:1px solid var(--line);background:var(--panel2);color:var(--mut)}
+.badge.ok{border-color:#1a5a44;background:#0a2a20;color:var(--acc)}
+.badge.pqc{border-color:#4b327d;background:#1e1436;color:var(--pqc)}
+.badge.warn{border-color:#5a4a1a;background:#2a220a;color:var(--warn)}
+nav{display:flex;gap:4px;padding:0 24px;border-bottom:1px solid var(--line);overflow-x:auto}
+nav button{background:none;border:0;color:var(--mut);padding:12px 16px;font:600 14px system-ui,"Segoe UI",sans-serif;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+nav button.on{color:var(--acc);border-color:var(--acc)}
+main{max-width:1180px;margin:0 auto;padding:22px}
+.tab{display:none}.tab.on{display:block}
+.grid{display:grid;grid-template-columns:390px 1fr;gap:18px}
+@media(max-width:920px){.grid{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:16px}
+.card h2{margin:0 0 12px;font:600 13px var(--mono);text-transform:uppercase;letter-spacing:1px;color:var(--mut);display:flex;align-items:center;justify-content:space-between;gap:8px}
+button.b,label.b{display:inline-flex;align-items:center;gap:6px;background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:7px 12px;font:600 13px system-ui,"Segoe UI",sans-serif;cursor:pointer;transition:border-color .15s,filter .15s}
+button.b:hover,label.b:hover{border-color:var(--acc)}
+button.p{background:var(--acc);color:#04140e;border-color:var(--acc)}
+button.p:hover{filter:brightness(1.1)}
+button.pq{background:#231842;color:#d8c4ff;border-color:#573b94}
+button.pq:hover{border-color:var(--pqc);filter:brightness(1.12)}
+button.s{padding:3px 8px;font-size:12px}
+input,select,textarea{width:100%;background:#0a0f15;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:13px var(--mono)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--acc2)}
+textarea{min-height:165px;resize:vertical}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.step{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:8px}
+.step.pqc-step{border-color:#442f73;background:linear-gradient(180deg,#1b172c 0,var(--panel2) 100%)}
+.step.drag{opacity:.4}.step.over{border-color:var(--acc)}
+.step .hd{display:flex;align-items:center;gap:6px;cursor:grab}
+.step .hd b{flex:1;font-family:var(--mono);font-size:13px}
+.num{background:var(--acc);color:#04140e;border-radius:50%;width:22px;height:22px;display:grid;place-items:center;font:700 11px var(--mono);flex-shrink:0}
+.pqc-step .num{background:var(--pqc);color:#120826}
+.prm{display:grid;gap:6px;margin-top:8px}
+.prm label{font-size:12px;color:var(--mut)}
+.bar{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font:12px var(--mono);margin-bottom:12px}
+.chip{background:#0a2a20;color:var(--acc);border:1px solid #1a5a44;border-radius:20px;padding:3px 10px}
+.chip.pqc{background:#1e1436;color:var(--pqc);border-color:#4b327d}
+.arr{color:var(--mut)}
+.drop{border:2px dashed var(--line);border-radius:var(--r);padding:22px;text-align:center;color:var(--mut);cursor:pointer;transition:border-color .15s,color .15s}
+.drop.over,.drop:hover{border-color:var(--acc);color:var(--acc)}
+.msg{padding:8px 12px;border-radius:8px;font-size:13px;margin-top:10px;display:none}
+.msg.err{display:block;background:#2a0f17;color:var(--err);border:1px solid #5a1a2a}
+.msg.ok{display:block;background:#0a2a20;color:var(--acc);border:1px solid #1a5a44}
+.msg.warn{display:block;background:#2a220a;color:var(--warn);border:1px solid #5a4a1a}
+progress{width:100%;height:6px;accent-color:var(--acc);display:none;margin-top:10px}
+.hash{font:11px var(--mono);color:var(--mut);word-break:break-all;margin-top:8px;white-space:pre-line}
+.hist li{font:12px var(--mono);color:var(--mut);padding:4px 0;border-bottom:1px solid var(--line);list-style:none}
+.hist{padding:0;margin:0;max-height:240px;overflow:auto}
+.help h3{color:var(--acc);font-size:15px;margin:18px 0 6px}
+.help code{background:#0a0f15;padding:1px 5px;border-radius:4px;font-family:var(--mono)}
+.chk{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mut)}.chk input{width:auto}
+
+/* ===== Painel PQC & Resumo Técnico ===== */
+.pqc-box{border-color:#3d2b66}
+.pqc-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:600px){.pqc-grid{grid-template-columns:1fr}}
+.pqc-sub{background:#0e131b;border:1px solid var(--line);border-radius:8px;padding:10px}
+.pqc-sub h3{margin:0 0 8px;font:600 12px var(--mono);color:var(--pqc);text-transform:uppercase}
+.tech-summary{background:#0c1118;border:1px solid #2b3a4e;border-radius:8px;padding:10px 12px;margin-top:10px;font:12px var(--mono);display:none}
+.tech-summary.on{display:block}
+.tech-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;margin-top:6px}
+.tech-item{background:var(--panel2);padding:6px 8px;border-radius:6px;border:1px solid var(--line)}
+.tech-item span{display:block;font-size:10px;color:var(--mut);text-transform:uppercase}
+.tech-item strong{font-size:12px;color:var(--fg)}
+
+/* ===== Simulador Quântico QKD (BB84) ===== */
+.qkd-hero{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px}
+@media(max-width:800px){.qkd-hero{grid-template-columns:1fr}}
+.qkd-diff{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:12px}
+.qkd-diff h3{margin:0 0 6px;font:700 14px var(--mono)}
+.qkd-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:end}
+.qkd-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+.metric{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px;text-align:center}
+.metric .val{font:700 20px var(--mono);color:var(--acc)}
+.metric .lbl{font-size:11px;color:var(--mut);margin-top:2px}
+.qkd-table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px;margin-top:10px}
+.qkd-table{width:100%;border-collapse:collapse;font:12px var(--mono);text-align:center}
+.qkd-table th,.qkd-table td{padding:7px 8px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);white-space:nowrap}
+.qkd-table th{background:#0d131c;color:var(--mut);text-align:left;position:sticky;left:0;z-index:1}
+.qkd-match{background:rgba(46,230,166,.12);color:var(--acc);font-weight:700}
+.qkd-err{background:rgba(255,92,122,.18);color:var(--err);font-weight:700}
+.qkd-discard{opacity:.42}
+.qkd-steps-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:14px}
+.qkd-step-card{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:12px}
+.qkd-step-card.active{border-color:var(--acc2);box-shadow:0 0 0 1px var(--acc2)}
+.qkd-step-card h4{margin:0 0 6px;font:700 13px var(--mono);color:var(--acc2)}
+
+/* ===== Modal Boas-vindas & Tour Guiado Spotlight ===== */
+.modal-backdrop{position:fixed;inset:0;background:rgba(4,7,12,.82);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;padding:18px;z-index:1000}
+.modal-backdrop.on{display:flex}
+.modal-box{background:var(--panel);border:1px solid #35475e;border-radius:14px;max-width:560px;width:100%;padding:22px;box-shadow:0 24px 60px rgba(0,0,0,.65)}
+.modal-box h2{margin:0 0 8px;font:700 20px var(--mono);color:var(--fg)}
+.modal-box h2 span{color:var(--acc)}
+.modal-feats{display:grid;gap:8px;margin:14px 0}
+.modal-feat{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:13px}
+.modal-feat strong{color:var(--acc);display:block;margin-bottom:2px}
+.tour-layer{position:fixed;inset:0;z-index:1100;display:none;pointer-events:none}
+.tour-layer.on{display:block}
+.tour-spot{position:fixed;border-radius:10px;box-shadow:0 0 0 9999px rgba(4,7,12,.78),0 0 0 2px var(--acc),0 0 24px rgba(46,230,166,.35);transition:all .25s ease;pointer-events:none}
+.tour-card{position:fixed;width:min(350px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--acc);border-radius:12px;padding:15px;box-shadow:0 16px 40px rgba(0,0,0,.75);pointer-events:auto;transition:all .25s ease}
+.tour-card .t-step{font:700 11px var(--mono);color:var(--acc);text-transform:uppercase;letter-spacing:.8px}
+.tour-card h3{margin:4px 0 6px;font:700 15px system-ui,"Segoe UI",sans-serif;color:var(--fg)}
+.tour-card p{margin:0 0 12px;font-size:13px;color:var(--mut);line-height:1.45}
+.tour-card .t-nav{display:flex;justify-content:space-between;align-items:center;gap:8px}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>Cifra<span>Chain</span></h1>
+    <small>100% no navegador · offline · zero-upload</small>
+  </div>
+  <div class="hdr-actions">
+    <span id="pqcStatusBadge" class="badge pqc">⚛ Carregando módulos PQC...</span>
+    <button class="b s" id="openTourBtn" title="Iniciar tour guiado interativo">🧭 Ver Tour</button>
+  </div>
+</header>
+
+<nav>
+  <button class="on" data-t="enc">🔒 Encriptar</button>
+  <button data-t="dec">🔓 Decriptar</button>
+  <button data-t="qkd">⚛ Simulador Quântico (QKD)</button>
+  <button data-t="prof">📦 Perfis</button>
+  <button data-t="help">❓ Ajuda</button>
+</nav>
+
+<main>
+<!-- Editor de cadeia (compartilhado entre Encriptar/Decriptar) -->
+<div class="grid" id="work">
+  <aside>
+    <div class="card" id="tour-chain">
+      <h2>Cadeia de cifras</h2>
+      <div class="row" style="margin-bottom:8px">
+        <select id="addSel" style="flex:1"></select>
+        <button class="b p" id="addBtn">+ Adicionar</button>
+      </div>
+      <div class="row" style="margin-bottom:10px">
+        <button class="b s pq" id="presetHybridBtn" title="Configura cadeia Híbrida ECDH + ML-KEM-768 + AES-256-GCM">🛡 Preset Híbrido PQC</button>
+        <button class="b s pq" id="presetPqcBtn" title="Configura cadeia Pós-Quântica NIST FIPS 203 + FIPS 204">⚛ Preset NIST PQC</button>
+      </div>
+      <div id="steps"></div>
+      <div class="row"><button class="b s" id="clearBtn">Limpar tudo</button></div>
+    </div>
+
+    <div class="card pqc-box" id="tour-pqc-keys">
+      <h2><span>🔑 Chaves Pós-Quânticas (NIST)</span><span class="badge pqc">FIPS 203/204/205</span></h2>
+      <p style="font-size:12px;color:var(--mut);margin:0 0 10px">Gere, importe ou exporte chaves assimétricas pós-quânticas no navegador. Nunca compartilhe sua chave privada.</p>
+      <div class="pqc-grid">
+        <div class="pqc-sub">
+          <h3>ML-KEM-768 (FIPS 203)</h3>
+          <div class="row" style="margin-bottom:6px">
+            <button class="b s pq" id="genKemBtn">🎲 Gerar Par KEM</button>
+            <button class="b s" id="expKemPubBtn">⬇ Chave Pública</button>
+            <button class="b s" id="expKemPrivBtn">⚠ Chave Privada</button>
+          </div>
+          <label class="b s" style="width:100%;justify-content:center">📂 Importar Chave KEM (.json)<input type="file" id="impKemFile" accept=".json,application/json" hidden></label>
+          <div id="kemKeyInfo" class="hash">Nenhuma chave KEM ativa.</div>
+        </div>
+        <div class="pqc-sub">
+          <h3>Assinaturas (FIPS 204/205)</h3>
+          <select id="sigAlgSel" style="margin-bottom:6px;padding:5px 8px;font-size:12px">
+            <option value="mldsa65">ML-DSA-65 (NIST FIPS 204)</option>
+            <option value="slhdsa128s">SLH-DSA-SHA2-128s (NIST FIPS 205)</option>
+          </select>
+          <div class="row" style="margin-bottom:6px">
+            <button class="b s pq" id="genSigBtn">🎲 Gerar Par Assinatura</button>
+            <button class="b s" id="expSigPubBtn">⬇ Chave Pública</button>
+            <button class="b s" id="expSigPrivBtn">⚠ Chave Privada</button>
+          </div>
+          <label class="b s" style="width:100%;justify-content:center">📂 Importar Chave Assinatura (.json)<input type="file" id="impSigFile" accept=".json,application/json" hidden></label>
+          <div id="sigKeyInfo" class="hash">Nenhuma chave de assinatura ativa.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card"><h2>Histórico local</h2><ul class="hist" id="hist"></ul>
+      <div class="row" style="margin-top:8px"><button class="b s" id="histClr">Limpar histórico</button></div></div>
+  </aside>
+
+  <section>
+    <div class="card" id="tour-io">
+      <h2 id="opTitle">Encriptar</h2>
+      <div class="bar" id="bar"></div>
+      <div class="drop" id="drop">Arraste um arquivo aqui ou clique para escolher<br><small>(sem arquivo = modo texto · processamento 100% local)</small>
+        <input type="file" id="file" hidden></div>
+      <div id="fileInfo" class="hash"></div>
+      <div class="row" style="margin:10px 0"><button class="b s" id="fileClr" style="display:none">Remover arquivo (voltar ao modo texto)</button></div>
+      <div id="textMode">
+        <textarea id="inTxt" placeholder="Digite o texto de entrada..."></textarea>
+        <label class="chk" style="margin-top:6px"><input type="checkbox" id="b64io" checked> Representar dados binários de texto como Base64 automático</label>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="b p" id="runBtn">▶ Executar</button>
+        <button class="b" id="pkgBtn">📦 Exportar pacote de descriptografia</button>
+      </div>
+      <progress id="prog" max="100"></progress>
+      <div class="msg" id="msg"></div>
+    </div>
+
+    <div class="card">
+      <h2>Saída & Inspeção Técnica</h2>
+      <textarea id="outTxt" readonly placeholder="O resultado aparece aqui..."></textarea>
+      <div class="row" style="margin-top:8px">
+        <button class="b" id="copyBtn">📋 Copiar</button>
+        <button class="b" id="dlBtn">⬇ Baixar resultado</button>
+      </div>
+      <div id="techSummary" class="tech-summary">
+        <strong style="color:var(--pqc)">📋 Metadados da Operação Criptográfica</strong>
+        <div class="tech-grid" id="techGrid"></div>
+      </div>
+      <div class="hash" id="hashes"></div>
+    </div>
+  </section>
+</div>
+
+<!-- Aba Simulador Quântico QKD (BB84) -->
+<div class="tab" id="qkd">
+  <div class="card">
+    <h2><span>⚛ Simulador Didático de Distribuição Quântica de Chaves (QKD — Protocolo BB84)</span><span class="badge ok">Educativo · Física Quântica</span></h2>
+    <div class="qkd-hero">
+      <div class="qkd-diff">
+        <h3 style="color:var(--pqc)">🛡 Criptografia Pós-Quântica (PQC — Abas Encriptar/Decriptar)</h3>
+        <p style="margin:0;font-size:13px;color:var(--mut)">Roda <b>em produção real</b> nos seus arquivos usando problemas matemáticos difíceis até para computadores quânticos, padronizados pelo governo dos EUA em agosto de 2024: <b>NIST FIPS 203 (ML-KEM)</b>, <b>FIPS 204 (ML-DSA)</b> e <b>FIPS 205 (SLH-DSA)</b>.</p>
+      </div>
+      <div class="qkd-diff">
+        <h3 style="color:var(--acc2)">⚛ Criptografia Quântica / QKD (Simulador Abaixo)</h3>
+        <p style="margin:0;font-size:13px;color:var(--mut)">Baseia-se nas leis da <b>mecânica quântica</b> (estados de polarização de fótons e teorema da não-clonagem). Como navegadores comuns não possuem hardware óptico quântico, esta aba simula interativamente o protocolo <b>BB84</b> e a detecção de espiões.</p>
+      </div>
+    </div>
+
+    <div class="qkd-controls">
+      <div>
+        <label style="font-size:12px;color:var(--mut)">Quantidade de Qubits / Fótons (8 a 32)</label>
+        <input type="number" id="qkdCount" min="8" max="32" value="16">
+      </div>
+      <div>
+        <label style="font-size:12px;color:var(--mut)">Interceptação do Espião ("Eve")</label>
+        <select id="qkdEveMode">
+          <option value="0">Desativada (Canal seguro — 0%)</option>
+          <option value="0.5">Interceptação parcial (50% dos fótons)</option>
+          <option value="1">Interceptação total (100% dos fótons)</option>
+        </select>
+      </div>
+      <div class="row">
+        <button class="b p" id="qkdRunAll">▶ Simular Transmissão Completa</button>
+        <button class="b" id="qkdNextStep">⏭ Avançar Passo</button>
+      </div>
+    </div>
+
+    <div class="qkd-steps-cards" id="qkdStepCards">
+      <div class="qkd-step-card active" data-qstep="1">
+        <h4>1. Emissão de Qubits (Alice)</h4>
+        <p style="margin:0;font-size:12px;color:var(--mut)">Alice gera bits aleatórios (0 ou 1) e codifica cada fóton em uma base aleatória: <b>Retilínea (+)</b> [↑, →] ou <b>Diagonal (×)</b> [↗, ↘].</p>
+      </div>
+      <div class="qkd-step-card" data-qstep="2">
+        <h4>2. Canal Quântico & Espião (Eve)</h4>
+        <p style="margin:0;font-size:12px;color:var(--mut)">Se Eve interceptar e medir um fóton na base errada, ela altera irreversivelmente o estado quântico reenviado a Bob.</p>
+      </div>
+      <div class="qkd-step-card" data-qstep="3">
+        <h4>3. Medição & Reconciliação (Bob)</h4>
+        <p style="margin:0;font-size:12px;color:var(--mut)">Bob mede cada fóton com uma base aleatória. Depois, Alice e Bob comparam publicamente apenas as bases e descartam as divergentes.</p>
+      </div>
+      <div class="qkd-step-card" data-qstep="4">
+        <h4>4. Cálculo de QBER & Chave Final</h4>
+        <p style="margin:0;font-size:12px;color:var(--mut)">Uma amostra dos bits compatíveis é comparada. Se a Taxa de Erro Quântico (<b>QBER</b>) superar ~11%, a presença de Eve é detectada e a chave é abortada.</p>
+      </div>
+    </div>
+
+    <div class="qkd-metrics">
+      <div class="metric"><div class="val" id="mTotal">16</div><div class="lbl">Fótons Enviados</div></div>
+      <div class="metric"><div class="val" id="mMatched">-</div><div class="lbl">Bases Compatíveis</div></div>
+      <div class="metric"><div class="val" id="mQber">-</div><div class="lbl">QBER (Taxa de Erro)</div></div>
+      <div class="metric"><div class="val" id="mStatus">-</div><div class="lbl">Integridade do Canal</div></div>
+    </div>
+
+    <div id="qkdAlert" class="msg"></div>
+    <div id="qkdKeyBox" class="hash" style="font-size:13px;color:var(--acc)"></div>
+
+    <div class="qkd-table-wrap">
+      <table class="qkd-table" id="qkdTable"></table>
+    </div>
+  </div>
+</div>
+
+<!-- Aba Perfis -->
+<div class="tab" id="prof">
+  <div class="grid">
+    <div class="card">
+      <h2>Exportar configuração</h2>
+      <div class="prm">
+        <label>Nome do perfil</label><input id="pName" value="Meu perfil PQC">
+        <label>Autor</label><input id="pAuthor" placeholder="opcional">
+        <label class="chk"><input type="checkbox" id="pKeys" checked> Incluir chaves/senhas da cadeia</label>
+        <label>Senha mestre (recomendado — protege as chaves com AES-GCM)</label><input id="pMaster" type="password">
+      </div>
+      <div class="row" style="margin-top:12px"><button class="b p" id="expBtn">⬇ Exportar perfil .json</button></div>
+      <div class="msg" id="pmsg"></div>
+    </div>
+    <div class="card">
+      <h2>Importar configuração ou pacote</h2>
+      <div class="prm">
+        <label>Senha mestre (se o perfil tiver)</label><input id="iMaster" type="password">
+        <label class="b" style="justify-content:center">📂 Escolher .json<input type="file" id="impFile" accept=".json,application/json" hidden></label>
+      </div>
+      <p style="color:var(--mut);font-size:13px">Pacotes de descriptografia restauram a cadeia (incluindo etapas PQC), carregam os dados criptografados na aba Decriptar e verificam a integridade (SHA-256) após decriptar.</p>
+      <div class="msg" id="imsg"></div>
+    </div>
+  </div>
+  <div class="card"><h2>Pré-visualização do JSON</h2><textarea id="pPrev" readonly></textarea></div>
+</div>
+
+<!-- Aba Ajuda -->
+<div class="tab help" id="help"><div class="card">
+<h3>Como funciona</h3>
+<p>Monte uma cadeia de cifras na coluna esquerda. Em <b>Encriptar</b>, as etapas são aplicadas de cima para baixo. Em <b>Decriptar</b>, a mesma cadeia é desfeita em ordem inversa. Reordene arrastando as etapas ou com ▲▼.</p>
+<h3>Criptografia Pós-Quântica (Padrões NIST 2024)</h3>
+<p><b>ML-KEM-768 + AES-256-GCM (NIST FIPS 203):</b> Encapsulamento de chave resistente a computadores quânticos combinado com derivação HKDF-SHA256 e cifra simétrica autenticada AES-256-GCM. Use a chave pública do destinatário para encriptar e a chave privada correspondente para decriptar.</p>
+<p><b>Híbrido ECDH P-256 + ML-KEM-768 (FIPS 203):</b> Combina troca de chaves clássica (curva elíptica P-256 via Web Crypto) com encapsulamento pós-quântico ML-KEM-768. Garante proteção mesmo se um dos dois paradigmas sofrer algum avanço criptoanalítico futuro.</p>
+<p><b>Assinatura Digital Pós-Quântica (NIST FIPS 204 ML-DSA-65 & FIPS 205 SLH-DSA-SHA2-128s):</b> Anexa uma assinatura criptográfica pós-quântica ao payload para provar autenticidade e integridade na descriptografia.</p>
+<h3>Simulador Quântico (QKD - BB84)</h3>
+<p>Disponível na aba dedicada <b>Simulador Quântico (QKD)</b>, demonstra na prática como o protocolo BB84 utiliza estados de polarização de fótons e a taxa de erro quântico (QBER) para detectar interceptações.</p>
+<h3>Observações</h3>
+<p>XOR, RC4, César, Vigenère, Atbash, Morse e Bacon são cifras didáticas — para segurança real contra ameaças atuais e futuras, utilize <b>Híbrido ECDH + ML-KEM-768</b> ou <b>ML-KEM-768 + AES-256-GCM</b> acompanhados de assinatura <b>ML-DSA-65</b> ou <b>SLH-DSA</b>.</p>
+</div></div>
+</main>
+
+<!-- Modal Inicial de Boas-vindas -->
+<div class="modal-backdrop" id="welcomeModal" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
+  <div class="modal-box">
+    <h2 id="welcomeTitle">Bem-vindo ao Cifra<span>Chain</span></h2>
+    <p style="margin:0;color:var(--mut);font-size:14px">Plataforma de criptografia modular em cadeia executada <b>100% localmente no seu navegador</b> — seus arquivos e chaves nunca saem do dispositivo.</p>
+    <div class="modal-feats">
+      <div class="modal-feat">
+        <strong>🛡 Criptografia Pós-Quântica Real (NIST 2024)</strong>
+        Proteja arquivos e textos com encapsulamento <b>ML-KEM-768 (FIPS 203)</b>, modo <b>Híbrido Clássico + PQC</b> e assinaturas digitais <b>ML-DSA-65 (FIPS 204)</b> e <b>SLH-DSA (FIPS 205)</b>.
+      </div>
+      <div class="modal-feat">
+        <strong>⛓ Cadeias de Cifras Combináveis</strong>
+        Combine múltiplos estágios (PQC, AES-256-GCM, GZIP, Base64 e cifras clássicas) e exporte pacotes completos para descriptografia.
+      </div>
+      <div class="modal-feat">
+        <strong>⚛ Simulador Quântico Interativo (QKD — BB84)</strong>
+        Explore na aba dedicada como fótons polarizados e o índice QBER detectam espiões em comunicações quânticas.
+      </div>
+    </div>
+    <div class="row" style="justify-content:flex-end;margin-top:16px">
+      <button class="b" id="skipTourBtn">Pular</button>
+      <button class="b p" id="startTourBtn">🧭 Iniciar Tour Guiado</button>
+    </div>
+  </div>
+</div>
+
+<!-- Camada de Tour Guiado Spotlight -->
+<div class="tour-layer" id="tourLayer">
+  <div class="tour-spot" id="tourSpot"></div>
+  <div class="tour-card" id="tourCard">
+    <div class="t-step" id="tourStepLabel">Passo 1 de 5</div>
+    <h3 id="tourTitle">Título</h3>
+    <p id="tourDesc">Descrição</p>
+    <div class="t-nav">
+      <button class="b s" id="tourCloseBtn">Fechar</button>
+      <div class="row">
+        <button class="b s" id="tourPrevBtn">← Anterior</button>
+        <button class="b s p" id="tourNextBtn">Próximo →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+"use strict";
+
+/* ================= Carregamento de Bibliotecas PQC Reais (NIST FIPS 203 / 204 / 205) ================= */
+let MlKem768Ctor = null;
+let ml_dsa65 = null;
+let slh_dsa_sha2_128s = null;
+let pqcReady = false;
+
+async function initPQC() {
+  const badge = document.querySelector("#pqcStatusBadge");
+  try {
+    const [kemMod, dsaMod, slhMod] = await Promise.all([
+      import("https://esm.sh/mlkem@2.4.0"),
+      import("https://esm.sh/@noble/post-quantum@0.4.1/ml-dsa"),
+      import("https://esm.sh/@noble/post-quantum@0.4.1/slh-dsa")
+    ]);
+    MlKem768Ctor = kemMod.MlKem768;
+    ml_dsa65 = dsaMod.ml_dsa65;
+    slh_dsa_sha2_128s = slhMod.slh_dsa_sha2_128s;
+    pqcReady = Boolean(MlKem768Ctor && ml_dsa65 && slh_dsa_sha2_128s);
+    if (pqcReady) {
+      badge.className = "badge ok";
+      badge.textContent = "⚛ NIST PQC Ativo (FIPS 203/204/205)";
+      badge.title = "Bibliotecas reais carregadas: mlkem (FIPS 203) e @noble/post-quantum (FIPS 204/205)";
+    } else {
+      throw new Error("Módulos incompletos");
+    }
+  } catch (err) {
+    badge.className = "badge warn";
+    badge.textContent = "⚠ Modo Offline sem CDN PQC";
+    badge.title = "Conecte à internet na primeira carga para baixar os módulos ES NIST PQC (mlkem e @noble/post-quantum).";
+  }
+}
+
+/* ================= Utilidades de Bytes e Web Crypto ================= */
+const te = new TextEncoder(), td = new TextDecoder();
+const U = {
+  b2s: b => td.decode(b),
+  s2b: s => te.encode(s),
+  b64e(b) { let s = ""; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); },
+  b64d(s) { s = s.replace(/\s+/g, ""); const r = atob(s), o = new Uint8Array(r.length); for (let i = 0; i < r.length; i++) o[i] = r.charCodeAt(i); return o; },
+  hexe: b => Array.from(b, x => x.toString(16).padStart(2, "0")).join(""),
+  hexd(s) { s = s.replace(/\s+/g, ""); if (s.length % 2 || /[^0-9a-f]/i.test(s)) throw Error("Hex inválido"); const o = new Uint8Array(s.length / 2); for (let i = 0; i < o.length; i++) o[i] = parseInt(s.substr(i * 2, 2), 16); return o; },
+  cat(...a) { const o = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let p = 0; for (const x of a) { o.set(x, p); p += x.length; } return o; },
+  rnd: n => crypto.getRandomValues(new Uint8Array(n)),
+  async sha(b) { return U.hexe(new Uint8Array(await crypto.subtle.digest("SHA-256", b))); },
+  pass() { const c = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*-_"; return Array.from(U.rnd(24), x => c[x % c.length]).join(""); },
+  key(fmt, s) {
+    if (!String(s ?? "").trim()) throw Error("Chave vazia");
+    const k = fmt === "hex" ? U.hexd(s) : fmt === "base64" ? U.b64d(s) : U.s2b(s);
+    if (!k.length) throw Error("A chave não pode estar vazia");
+    return k;
+  },
+  u32be(n) { const b = new Uint8Array(4); new DataView(b.buffer).setUint32(0, n, false); return b; },
+  readU32be(b, off = 0) { return new DataView(b.buffer, b.byteOffset + off, 4).getUint32(0, false); }
+};
+
+function requirePQC() {
+  if (!pqcReady) throw Error("Módulos NIST PQC (mlkem / @noble/post-quantum) indisponíveis offline. Verifique sua conexão e recarregue a página.");
+}
+
+async function hkdfAesKey(ikm, salt, infoStr, usages) {
+  const baseKey = await crypto.subtle.importKey("raw", ikm, "HKDF", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    { name: "HKDF", hash: "SHA-256", salt, info: U.s2b(infoStr) },
+    baseKey,
+    { name: "AES-GCM", length: 256 },
+    false,
+    usages
+  );
+}
+
+/* ================= Estado de Chaves Pós-Quânticas (FIPS 203 / 204 / 205) ================= */
+const pqcKeys = {
+  kem: { publicKey: null, secretKey: null, ecdhPubRaw: null, ecdhPrivJwk: null },
+  sig: { alg: "mldsa65", publicKey: null, secretKey: null }
+};
+
+let lastTechMeta = null;
+
+function updatePqcKeyUI() {
+  const ki = document.querySelector("#kemKeyInfo");
+  if (pqcKeys.kem.publicKey) {
+    ki.textContent = `✅ Pública (${pqcKeys.kem.publicKey.length}B) · ${pqcKeys.kem.secretKey ? `Privada (${pqcKeys.kem.secretKey.length}B)` : "Somente pública"} · ECDH P-256 vinculado`;
+  } else {
+    ki.textContent = "Nenhuma chave KEM ativa (gere um par ou importe antes de usar ML-KEM).";
+  }
+  const si = document.querySelector("#sigKeyInfo");
+  if (pqcKeys.sig.publicKey) {
+    const label = pqcKeys.sig.alg === "mldsa65" ? "ML-DSA-65 (FIPS 204)" : "SLH-DSA-128s (FIPS 205)";
+    si.textContent = `✅ ${label} · Púb (${pqcKeys.sig.publicKey.length}B) · ${pqcKeys.sig.secretKey ? `Priv (${pqcKeys.sig.secretKey.length}B)` : "Somente pública"}`;
+  } else {
+    si.textContent = "Nenhuma chave de assinatura ativa.";
+  }
+}
+
+/* ================= Módulo Cifras (Clássicas + NIST PQC) ================= */
+async function deriveKey(pw, salt, iter, name) {
+  if (!pw) throw Error("Senha obrigatória para " + name);
+  const rounds = Number.parseInt(iter, 10);
+  if (!Number.isSafeInteger(rounds) || rounds < 1000 || rounds > 5000000) throw Error("Use entre 1.000 e 5.000.000 iterações PBKDF2.");
+  const base = await crypto.subtle.importKey("raw", U.s2b(pw), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: rounds, hash: "SHA-256" }, base, { name, length: 256 }, false, ["encrypt", "decrypt"]);
+}
+const shiftL = (b, f) => b.map(c => c >= 65 && c <= 90 ? 65 + f(c - 65) : c >= 97 && c <= 122 ? 97 + f(c - 97) : c);
+const mod = (a, n) => ((a % n) + n) % n;
+function rc4(key, data) { const S = new Uint8Array(256).map((_, i) => i); let j = 0; for (let i = 0; i < 256; i++) { j = (j + S[i] + key[i % key.length]) & 255; [S[i], S[j]] = [S[j], S[i]]; } let i = 0; j = 0; const o = new Uint8Array(data.length); for (let k = 0; k < data.length; k++) { i = (i + 1) & 255; j = (j + S[i]) & 255; [S[i], S[j]] = [S[j], S[i]]; o[k] = data[k] ^ S[(S[i] + S[j]) & 255]; } return o; }
+const MORSE = { A: ".-", B: "-...", C: "-.-.", D: "-..", E: ".", F: "..-.", G: "--.", H: "....", I: "..", J: ".---", K: "-.-", L: ".-..", M: "--", N: "-.", O: "---", P: ".--.", Q: "--.-", R: ".-.", S: "...", T: "-", U: "..-", V: "...-", W: ".--", X: "-..-", Y: "-.--", Z: "--..", 0: "-----", 1: ".----", 2: "..---", 3: "...--", 4: "....-", 5: ".....", 6: "-....", 7: "--...", 8: "---..", 9: "----.", ".": ".-.-.-", ",": "--..--", "?": "..--..", "/": "-..-.", "@": ".--.-." };
+const RMORSE = Object.fromEntries(Object.entries(MORSE).map(([k, v]) => [v, k]));
+async function stream(b, ctor) { const s = new Blob([b]).stream().pipeThrough(new ctor("gzip")); return new Uint8Array(await new Response(s).arrayBuffer()); }
+const fmtSel = { type: "select", opts: ["texto", "hex", "base64"] };
+
+const MAGIC_KEM = U.s2b("CCPQ1");
+const MAGIC_HYB = U.s2b("CCHY1");
+const MAGIC_SIG = U.s2b("CCSG1");
+
+const CIPHERS = {
+  pqchybrid: {
+    n: "Híbrido ECDH + ML-KEM-768",
+    i: "🛡",
+    pqc: true,
+    p: { nota: { def: "FIPS 203 + ECDH P-256 + AES-256-GCM" } },
+    async enc(b) {
+      requirePQC();
+      if (!pqcKeys.kem.publicKey || !pqcKeys.kem.ecdhPubRaw) {
+        throw Error("Gere ou importe um par de chaves KEM (painel 'Chaves Pós-Quânticas') antes de encriptar.");
+      }
+      const kem = new MlKem768Ctor();
+      const [ctKem, ssKem] = await kem.encap(pqcKeys.kem.publicKey);
+      const eph = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+      const recipientEcdhPub = await crypto.subtle.importKey("raw", pqcKeys.kem.ecdhPubRaw, { name: "ECDH", namedCurve: "P-256" }, false, []);
+      const ssEcdh = new Uint8Array(await crypto.subtle.deriveBits({ name: "ECDH", public: recipientEcdhPub }, eph.privateKey, 256));
+      const ephPubRaw = new Uint8Array(await crypto.subtle.exportKey("raw", eph.publicKey));
+      const salt = U.rnd(16), iv = U.rnd(12);
+      const combinedIkm = U.cat(ssEcdh, ssKem);
+      const aesKey = await hkdfAesKey(combinedIkm, salt, "CifraChain-Hybrid-ECDH-P256-MLKEM768-AES256GCM", ["encrypt"]);
+      const ciphertext = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, aesKey, b));
+      lastTechMeta = {
+        padrao: "NIST FIPS 203 + SP 800-56A",
+        modo: "Híbrido (ECDH P-256 + ML-KEM-768)",
+        simetrica: "AES-256-GCM + HKDF-SHA256",
+        encapsulamento: `KEM ${ctKem.length}B + ECDH ${ephPubRaw.length}B`,
+        integridade: "Tag GCM 128-bit verificável"
+      };
+      return U.cat(MAGIC_HYB, U.u32be(ctKem.length), ctKem, U.u32be(ephPubRaw.length), ephPubRaw, salt, iv, ciphertext);
+    },
+    async dec(b) {
+      requirePQC();
+      if (!pqcKeys.kem.secretKey || !pqcKeys.kem.ecdhPrivJwk) {
+        throw Error("Chave privada KEM/ECDH ausente. Importe seu arquivo de chave privada KEM para decriptar.");
+      }
+      if (b.length < 20 || U.b2s(b.slice(0, 5)) !== "CCHY1") {
+        throw Error("Cabeçalho inválido: este payload não corresponde ao formato Híbrido (CCHY1).");
+      }
+      let pos = 5;
+      const ctLen = U.readU32be(b, pos); pos += 4;
+      const ctKem = b.slice(pos, pos + ctLen); pos += ctLen;
+      const ephLen = U.readU32be(b, pos); pos += 4;
+      const ephPubRaw = b.slice(pos, pos + ephLen); pos += ephLen;
+      const salt = b.slice(pos, pos + 16); pos += 16;
+      const iv = b.slice(pos, pos + 12); pos += 12;
+      const ciphertext = b.slice(pos);
+
+      const kem = new MlKem768Ctor();
+      const ssKem = await kem.decap(ctKem, pqcKeys.kem.secretKey);
+      const ephPub = await crypto.subtle.importKey("raw", ephPubRaw, { name: "ECDH", namedCurve: "P-256" }, false, []);
+      const privEcdh = await crypto.subtle.importKey("jwk", pqcKeys.kem.ecdhPrivJwk, { name: "ECDH", namedCurve: "P-256" }, false, ["deriveBits"]);
+      const ssEcdh = new Uint8Array(await crypto.subtle.deriveBits({ name: "ECDH", public: ephPub }, privEcdh, 256));
+      const aesKey = await hkdfAesKey(U.cat(ssEcdh, ssKem), salt, "CifraChain-Hybrid-ECDH-P256-MLKEM768-AES256GCM", ["decrypt"]);
+      try {
+        const plain = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv }, aesKey, ciphertext));
+        lastTechMeta = {
+          padrao: "NIST FIPS 203 + SP 800-56A",
+          modo: "Híbrido Decriptado (ECDH + ML-KEM-768)",
+          simetrica: "AES-256-GCM",
+          encapsulamento: `KEM ${ctKem.length}B + ECDH ${ephPubRaw.length}B`,
+          integridade: "✅ Autenticado via GCM"
+        };
+        return plain;
+      } catch {
+        throw Error("Falha na descriptografia Híbrida PQC: chave privada incompatível ou arquivo corrompido.");
+      }
+    }
+  },
+
+  mlkem768: {
+    n: "ML-KEM-768 + AES-GCM (FIPS 203)",
+    i: "⚛",
+    pqc: true,
+    p: { padrao: { def: "NIST FIPS 203 (ML-KEM-768)" } },
+    async enc(b) {
+      requirePQC();
+      if (!pqcKeys.kem.publicKey) {
+        throw Error("Gere ou importe uma chave pública ML-KEM-768 antes de encriptar.");
+      }
+      const kem = new MlKem768Ctor();
+      const [ctKem, ssKem] = await kem.encap(pqcKeys.kem.publicKey);
+      const salt = U.rnd(16), iv = U.rnd(12);
+      const aesKey = await hkdfAesKey(ssKem, salt, "CifraChain-FIPS203-MLKEM768-AES256GCM", ["encrypt"]);
+      const ciphertext = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, aesKey, b));
+      lastTechMeta = {
+        padrao: "NIST FIPS 203 (Agosto/2024)",
+        modo: "Pós-Quântico Puro (ML-KEM-768)",
+        simetrica: "AES-256-GCM + HKDF-SHA256",
+        encapsulamento: `${ctKem.length} bytes`,
+        integridade: "Tag GCM 128-bit"
+      };
+      return U.cat(MAGIC_KEM, U.u32be(ctKem.length), ctKem, salt, iv, ciphertext);
+    },
+    async dec(b) {
+      requirePQC();
+      if (!pqcKeys.kem.secretKey) {
+        throw Error("Chave privada ML-KEM-768 ausente. Importe sua chave privada KEM para decriptar.");
+      }
+      if (b.length < 40 || U.b2s(b.slice(0, 5)) !== "CCPQ1") {
+        throw Error("Cabeçalho inválido: dados não correspondem ao formato NIST FIPS 203 (CCPQ1).");
+      }
+      let pos = 5;
+      const ctLen = U.readU32be(b, pos); pos += 4;
+      const ctKem = b.slice(pos, pos + ctLen); pos += ctLen;
+      const salt = b.slice(pos, pos + 16); pos += 16;
+      const iv = b.slice(pos, pos + 12); pos += 12;
+      const ciphertext = b.slice(pos);
+
+      const kem = new MlKem768Ctor();
+      const ssKem = await kem.decap(ctKem, pqcKeys.kem.secretKey);
+      const aesKey = await hkdfAesKey(ssKem, salt, "CifraChain-FIPS203-MLKEM768-AES256GCM", ["decrypt"]);
+      try {
+        const plain = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv }, aesKey, ciphertext));
+        lastTechMeta = {
+          padrao: "NIST FIPS 203 (Agosto/2024)",
+          modo: "Pós-Quântico Decriptado (ML-KEM-768)",
+          simetrica: "AES-256-GCM",
+          encapsulamento: `${ctKem.length} bytes`,
+          integridade: "✅ Autenticado via GCM"
+        };
+        return plain;
+      } catch {
+        throw Error("Falha na descriptografia ML-KEM-768: chave privada incorreta ou dados corrompidos.");
+      }
+    }
+  },
+
+  pqcsign: {
+    n: "Assinatura PQC (FIPS 204/205)",
+    i: "✒",
+    pqc: true,
+    p: { algoritmo: { type: "select", opts: ["mldsa65 (FIPS 204)", "slhdsa128s (FIPS 205)"] } },
+    async enc(b, p) {
+      requirePQC();
+      const wantSlh = String(p.algoritmo || "").startsWith("slhdsa128s");
+      const algCode = wantSlh ? 2 : 1;
+      const signer = wantSlh ? slh_dsa_sha2_128s : ml_dsa65;
+      const expectedAlg = wantSlh ? "slhdsa128s" : "mldsa65";
+      if (!pqcKeys.sig.secretKey || pqcKeys.sig.alg !== expectedAlg) {
+        throw Error(`Gere ou importe um par de chaves ${wantSlh ? "SLH-DSA-SHA2-128s (FIPS 205)" : "ML-DSA-65 (FIPS 204)"} no painel lateral.`);
+      }
+      const sig = signer.sign(pqcKeys.sig.secretKey, b);
+      lastTechMeta = {
+        ...(lastTechMeta || {}),
+        assinatura: wantSlh ? `SLH-DSA-SHA2-128s (FIPS 205) · ${sig.length}B` : `ML-DSA-65 (FIPS 204) · ${sig.length}B`,
+        autenticidade: "Assinado digitalmente"
+      };
+      return U.cat(MAGIC_SIG, new Uint8Array([algCode]), U.u32be(sig.length), sig, b);
+    },
+    async dec(b) {
+      requirePQC();
+      if (b.length < 12 || U.b2s(b.slice(0, 5)) !== "CCSG1") {
+        throw Error("Assinatura PQC ausente ou cabeçalho inválido (esperado CCSG1).");
+      }
+      const algCode = b[5];
+      const sigLen = U.readU32be(b, 6);
+      const sig = b.slice(10, 10 + sigLen);
+      const payload = b.slice(10 + sigLen);
+      const isSlh = algCode === 2;
+      const verifier = isSlh ? slh_dsa_sha2_128s : ml_dsa65;
+      const expectedAlg = isSlh ? "slhdsa128s" : "mldsa65";
+      const label = isSlh ? "SLH-DSA-SHA2-128s (FIPS 205)" : "ML-DSA-65 (FIPS 204)";
+      if (!pqcKeys.sig.publicKey || pqcKeys.sig.alg !== expectedAlg) {
+        throw Error(`Importe a chave pública ${label} para verificar a assinatura antes de decriptar.`);
+      }
+      const valid = verifier.verify(pqcKeys.sig.publicKey, payload, sig);
+      if (!valid) {
+        throw Error(`Assinatura digital ${label} INVÁLIDA! O arquivo foi adulterado ou não pertence ao remetente.`);
+      }
+      lastTechMeta = {
+        ...(lastTechMeta || {}),
+        assinatura: `${label} · ${sig.length}B`,
+        autenticidade: "✅ Assinatura PQC Válida"
+      };
+      return payload;
+    }
+  },
+
+  aesgcm: {
+    n: "AES-GCM 256", i: "🛡", p: { senha: { secret: true, gen: 1 }, iteracoes: { def: "200000" } },
+    async enc(b, p) { const s = U.rnd(16), iv = U.rnd(12), k = await deriveKey(p.senha, s, p.iteracoes, "AES-GCM"); return U.cat(s, iv, new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, k, b))); },
+    async dec(b, p) { if (b.length < 44) throw Error("Dados AES-GCM curtos demais"); const k = await deriveKey(p.senha, b.slice(0, 16), p.iteracoes, "AES-GCM"); try { return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(16, 28) }, k, b.slice(28))); } catch { throw Error("AES-GCM: senha incorreta ou dados corrompidos"); } }
+  },
+  aescbc: {
+    n: "AES-CBC 256", i: "🔐", p: { senha: { secret: true, gen: 1 }, iteracoes: { def: "200000" } },
+    async enc(b, p) { const s = U.rnd(16), iv = U.rnd(16), k = await deriveKey(p.senha, s, p.iteracoes, "AES-CBC"); return U.cat(s, iv, new Uint8Array(await crypto.subtle.encrypt({ name: "AES-CBC", iv }, k, b))); },
+    async dec(b, p) { if (b.length < 48) throw Error("Dados AES-CBC curtos demais"); const k = await deriveKey(p.senha, b.slice(0, 16), p.iteracoes, "AES-CBC"); try { return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-CBC", iv: b.slice(16, 32) }, k, b.slice(32))); } catch { throw Error("AES-CBC: senha incorreta ou dados corrompidos"); } }
+  },
+  xor: {
+    n: "XOR", i: "⊕", p: { chave: { secret: true, gen: 1 }, formato: fmtSel },
+    enc(b, p) { const k = U.key(p.formato, p.chave); return b.map((x, i) => x ^ k[i % k.length]); }, dec(b, p) { return this.enc(b, p); }
+  },
+  rc4: {
+    n: "RC4", i: "🌀", p: { chave: { secret: true, gen: 1 }, formato: fmtSel },
+    enc(b, p) { return rc4(U.key(p.formato, p.chave), b); }, dec(b, p) { return rc4(U.key(p.formato, p.chave), b); }
+  },
+  base64: { n: "Base64", i: "🔤", p: {}, enc: b => U.s2b(U.b64e(b)), dec(b) { try { return U.b64d(U.b2s(b)); } catch { throw Error("Base64 inválido"); } } },
+  hex: { n: "Hex", i: "#", p: {}, enc: b => U.s2b(U.hexe(b)), dec: b => U.hexd(U.b2s(b)) },
+  url: { n: "URL encode", i: "🔗", p: {}, enc: b => U.s2b(encodeURIComponent(U.b2s(b))), dec: b => U.s2b(decodeURIComponent(U.b2s(b))) },
+  caesar: {
+    n: "César / ROT13", i: "🏛", p: { deslocamento: { def: "13" } },
+    enc(b, p) { const n = Number.parseInt(p.deslocamento, 10); if (!Number.isFinite(n)) throw Error("Deslocamento inválido"); return shiftL(b, c => mod(c + n, 26)); },
+    dec(b, p) { const n = Number.parseInt(p.deslocamento, 10); if (!Number.isFinite(n)) throw Error("Deslocamento inválido"); return shiftL(b, c => mod(c - n, 26)); }
+  },
+  vigenere: {
+    n: "Vigenère", i: "📜", p: { chave: { secret: true } },
+    _r(b, p, s) { const k = (p.chave || "").toUpperCase().replace(/[^A-Z]/g, ""); if (!k) throw Error("Vigenère: chave precisa ter letras"); let j = 0; return shiftL(b, c => mod(c + s * (k.charCodeAt(j++ % k.length) - 65), 26)); },
+    enc(b, p) { return this._r(b, p, 1); }, dec(b, p) { return this._r(b, p, -1); }
+  },
+  atbash: { n: "Atbash", i: "🔁", p: {}, enc: b => shiftL(b, c => 25 - c), dec: b => shiftL(b, c => 25 - c) },
+  morse: {
+    n: "Morse (texto)", i: "📡", p: {},
+    enc(b) { return U.s2b(U.b2s(b).toUpperCase().split(" ").map(w => [...w].map(c => { if (!MORSE[c]) throw Error("Morse: caractere não suportado '" + c + "'"); return MORSE[c]; }).join(" ")).join(" / ")); },
+    dec(b) { return U.s2b(U.b2s(b).trim().split(" / ").map(w => w.split(" ").map(c => RMORSE[c] ?? "?").join("")).join(" ")); }
+  },
+  bacon: {
+    n: "Bacon (texto)", i: "🥓", p: {},
+    enc(b) { return U.s2b([...U.b2s(b).toUpperCase()].map(c => c === " " ? "/" : /[A-Z]/.test(c) ? (c.charCodeAt(0) - 65).toString(2).padStart(5, "0").replace(/0/g, "A").replace(/1/g, "B") : (() => { throw Error("Bacon: só letras e espaço"); })()).join(" ")); },
+    dec(b) { return U.s2b(U.b2s(b).trim().split(" ").map(g => g === "/" ? " " : String.fromCharCode(65 + parseInt(g.replace(/A/g, "0").replace(/B/g, "1"), 2))).join("")); }
+  },
+  gzip: { n: "Compressão GZIP", i: "🗜", p: {}, enc: b => stream(b, CompressionStream), async dec(b) { try { return await stream(b, DecompressionStream); } catch { throw Error("GZIP: dados não comprimidos"); } } }
+};
+
+/* ================= Estado da Aplicação ================= */
+let chain = [{ id: "aesgcm", p: { senha: "", iteracoes: "200000" } }, { id: "base64", p: {} }];
+let mode = "enc", file = null, outBytes = null, outName = "resultado.bin", inHash = null, expectHash = null;
+const $ = s => document.querySelector(s);
+const newStep = id => { const p = {}; for (const [k, d] of Object.entries(CIPHERS[id].p)) p[k] = d.def ?? (d.opts ? d.opts[0] : ""); return { id, p }; };
+
+/* ================= UI da Cadeia ================= */
+function msg(el, t, c) { el.className = "msg " + c; el.textContent = t; }
+function renderBar() {
+  $("#bar").innerHTML = (chain.length
+    ? (mode === "enc" ? chain : [...chain].reverse()).map(s => `<span class="chip ${CIPHERS[s.id].pqc ? "pqc" : ""}">${CIPHERS[s.id].i} ${CIPHERS[s.id].n}</span>`).join('<span class="arr">→</span>')
+    : '<span class="arr">cadeia vazia</span>') + (mode === "dec" ? ' <span class="arr">(ordem inversa)</span>' : "");
+}
+function render() {
+  const box = $("#steps"); box.innerHTML = "";
+  chain.forEach((s, i) => {
+    const c = CIPHERS[s.id], d = document.createElement("div");
+    d.className = "step" + (c.pqc ? " pqc-step" : ""); d.draggable = true;
+    d.innerHTML = `<div class="hd"><span class="num">${i + 1}</span><b>${c.i} ${c.n}</b>
+      <button class="b s" data-a="up" title="Subir">▲</button><button class="b s" data-a="down" title="Descer">▼</button>
+      <button class="b s" data-a="dup" title="Duplicar">⧉</button><button class="b s" data-a="del" title="Remover">✕</button></div>`;
+    const prm = document.createElement("div"); prm.className = "prm";
+    for (const [k, def] of Object.entries(c.p)) {
+      const l = document.createElement("label"); l.textContent = k + (def.secret ? " 🔑" : ""); prm.append(l);
+      let inp;
+      if (def.type === "select") { inp = document.createElement("select"); def.opts.forEach(o => inp.add(new Option(o, o))); }
+      else { inp = document.createElement("input"); if (def.secret) inp.type = "password"; }
+      inp.value = s.p[k] ?? ""; inp.oninput = () => { s.p[k] = inp.value; };
+      if (def.gen) {
+        const r = document.createElement("div"); r.className = "row"; inp.style.flex = "1";
+        const g = document.createElement("button"); g.className = "b s"; g.textContent = "🎲"; g.title = "Gerar chave forte";
+        g.onclick = () => { s.p[k] = s.p.formato === "hex" ? U.hexe(U.rnd(32)) : s.p.formato === "base64" ? U.b64e(U.rnd(32)) : U.pass(); inp.value = s.p[k]; inp.type = "text"; };
+        const e = document.createElement("button"); e.className = "b s"; e.textContent = "👁"; e.onclick = () => inp.type = inp.type === "password" ? "text" : "password";
+        r.append(inp, g, e); prm.append(r);
+      } else prm.append(inp);
+    }
+    if (Object.keys(c.p).length) d.append(prm);
+    d.querySelectorAll("[data-a]").forEach(b => b.onclick = () => {
+      const a = b.dataset.a;
+      if (a === "up" && i > 0) [chain[i - 1], chain[i]] = [chain[i], chain[i - 1]];
+      if (a === "down" && i < chain.length - 1) [chain[i + 1], chain[i]] = [chain[i], chain[i + 1]];
+      if (a === "dup") chain.splice(i + 1, 0, JSON.parse(JSON.stringify(s)));
+      if (a === "del") chain.splice(i, 1);
+      render();
+    });
+    d.ondragstart = e => { e.dataTransfer.setData("text/plain", i); d.classList.add("drag"); };
+    d.ondragend = () => d.classList.remove("drag");
+    d.ondragover = e => { e.preventDefault(); d.classList.add("over"); }; d.ondragleave = () => d.classList.remove("over");
+    d.ondrop = e => {
+      e.preventDefault(); d.classList.remove("over");
+      if (!e.dataTransfer.types.includes("text/plain")) return;
+      const from = Number(e.dataTransfer.getData("text/plain"));
+      if (!Number.isInteger(from) || from < 0 || from >= chain.length || from === i) return;
+      const [m] = chain.splice(from, 1); chain.splice(i, 0, m); render();
+    };
+    box.append(d);
+  });
+  renderBar();
+}
+
+for (const [k, c] of Object.entries(CIPHERS)) $("#addSel").add(new Option(c.i + " " + c.n, k));
+$("#addBtn").onclick = () => { chain.push(newStep($("#addSel").value)); render(); };
+$("#clearBtn").onclick = () => { if (confirm("Limpar todas as etapas?")) { chain = []; render(); } };
+
+/* Presets PQC */
+$("#presetHybridBtn").onclick = async () => {
+  if (!pqcKeys.kem.publicKey) await generateKemKeys();
+  if (!pqcKeys.sig.publicKey) await generateSigKeys();
+  chain = [newStep("pqchybrid"), newStep("pqcsign")];
+  render();
+  msg($("#msg"), "Preset Híbrido (ECDH P-256 + ML-KEM-768 + Assinatura FIPS 204) carregado!", "ok");
+};
+$("#presetPqcBtn").onclick = async () => {
+  if (!pqcKeys.kem.publicKey) await generateKemKeys();
+  if (!pqcKeys.sig.publicKey) await generateSigKeys();
+  chain = [newStep("mlkem768"), newStep("pqcsign")];
+  render();
+  msg($("#msg"), "Preset NIST PQC (ML-KEM-768 FIPS 203 + ML-DSA-65 FIPS 204) carregado!", "ok");
+};
+
+/* ================= Gerenciamento de Chaves PQC ================= */
+async function generateKemKeys() {
+  requirePQC();
+  const kem = new MlKem768Ctor();
+  const [pk, sk] = await kem.generateKeyPair();
+  const ecdh = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+  const ecdhPubRaw = new Uint8Array(await crypto.subtle.exportKey("raw", ecdh.publicKey));
+  const ecdhPrivJwk = await crypto.subtle.exportKey("jwk", ecdh.privateKey);
+  pqcKeys.kem = { publicKey: pk, secretKey: sk, ecdhPubRaw, ecdhPrivJwk };
+  updatePqcKeyUI();
+}
+
+async function generateSigKeys() {
+  requirePQC();
+  const alg = $("#sigAlgSel").value;
+  const signer = alg === "slhdsa128s" ? slh_dsa_sha2_128s : ml_dsa65;
+  const { publicKey, secretKey } = signer.keygen();
+  pqcKeys.sig = { alg, publicKey, secretKey };
+  updatePqcKeyUI();
+}
+
+$("#genKemBtn").onclick = async () => {
+  try { await generateKemKeys(); msg($("#msg"), "Par de chaves ML-KEM-768 (FIPS 203) + ECDH gerado localmente.", "ok"); }
+  catch (e) { msg($("#msg"), e.message, "err"); }
+};
+$("#expKemPubBtn").onclick = () => {
+  if (!pqcKeys.kem.publicKey) return msg($("#msg"), "Gere ou importe uma chave KEM primeiro.", "warn");
+  const payload = { formato: "cifrachain-pqc-kem", padrao: "NIST FIPS 203 (ML-KEM-768) + ECDH P-256", tipo: "publica", mlkemPublicKey: U.b64e(pqcKeys.kem.publicKey), ecdhPublicKey: U.b64e(pqcKeys.kem.ecdhPubRaw) };
+  download(JSON.stringify(payload, null, 2), "cifrachain-mlkem768-PUBLICA.json", "application/json");
+  msg($("#msg"), "Chave pública ML-KEM-768 exportada.", "ok");
+};
+$("#expKemPrivBtn").onclick = () => {
+  if (!pqcKeys.kem.secretKey) return msg($("#msg"), "Nenhuma chave privada KEM disponível.", "warn");
+  if (!confirm("ATENÇÃO: Você está exportando sua CHAVE PRIVADA pós-quântica. Guarde-a em local seguro e nunca compartilhe. Continuar?")) return;
+  const payload = { formato: "cifrachain-pqc-kem", padrao: "NIST FIPS 203 (ML-KEM-768) + ECDH P-256", tipo: "par-completo", mlkemPublicKey: U.b64e(pqcKeys.kem.publicKey), mlkemSecretKey: U.b64e(pqcKeys.kem.secretKey), ecdhPublicKey: U.b64e(pqcKeys.kem.ecdhPubRaw), ecdhPrivateJwk: pqcKeys.kem.ecdhPrivJwk };
+  download(JSON.stringify(payload, null, 2), "cifrachain-mlkem768-PRIVADA-SECRETO.json", "application/json");
+  msg($("#msg"), "Chave privada KEM exportada. Mantenha em sigilo absoluto.", "warn");
+};
+$("#impKemFile").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const j = JSON.parse(await f.text());
+    if (j.formato !== "cifrachain-pqc-kem" || !j.mlkemPublicKey) throw Error("Arquivo de chave KEM inválido.");
+    pqcKeys.kem = {
+      publicKey: U.b64d(j.mlkemPublicKey),
+      secretKey: j.mlkemSecretKey ? U.b64d(j.mlkemSecretKey) : null,
+      ecdhPubRaw: j.ecdhPublicKey ? U.b64d(j.ecdhPublicKey) : null,
+      ecdhPrivJwk: j.ecdhPrivateJwk || null
+    };
+    updatePqcKeyUI();
+    msg($("#msg"), `Chave KEM (${j.tipo === "par-completo" ? "Pública + Privada" : "Somente Pública"}) importada.`, "ok");
+  } catch (err) { msg($("#msg"), err.message, "err"); }
+  e.target.value = "";
+};
+
+$("#genSigBtn").onclick = async () => {
+  try { await generateSigKeys(); msg($("#msg"), `Par de assinatura ${$("#sigAlgSel").selectedOptions[0].text} gerado.`, "ok"); }
+  catch (e) { msg($("#msg"), e.message, "err"); }
+};
+$("#expSigPubBtn").onclick = () => {
+  if (!pqcKeys.sig.publicKey) return msg($("#msg"), "Gere ou importe uma chave de assinatura primeiro.", "warn");
+  const payload = { formato: "cifrachain-pqc-sig", algoritmo: pqcKeys.sig.alg, tipo: "publica", publicKey: U.b64e(pqcKeys.sig.publicKey) };
+  download(JSON.stringify(payload, null, 2), `cifrachain-${pqcKeys.sig.alg}-PUBLICA.json`, "application/json");
+  msg($("#msg"), "Chave pública de assinatura exportada.", "ok");
+};
+$("#expSigPrivBtn").onclick = () => {
+  if (!pqcKeys.sig.secretKey) return msg($("#msg"), "Nenhuma chave privada de assinatura disponível.", "warn");
+  if (!confirm("ATENÇÃO: Você está exportando sua CHAVE PRIVADA de assinatura digital. Continuar?")) return;
+  const payload = { formato: "cifrachain-pqc-sig", algoritmo: pqcKeys.sig.alg, tipo: "par-completo", publicKey: U.b64e(pqcKeys.sig.publicKey), secretKey: U.b64e(pqcKeys.sig.secretKey) };
+  download(JSON.stringify(payload, null, 2), `cifrachain-${pqcKeys.sig.alg}-PRIVADA-SECRETO.json`, "application/json");
+  msg($("#msg"), "Chave privada de assinatura exportada.", "warn");
+};
+$("#impSigFile").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const j = JSON.parse(await f.text());
+    if (j.formato !== "cifrachain-pqc-sig" || !j.publicKey) throw Error("Arquivo de chave de assinatura inválido.");
+    pqcKeys.sig = { alg: j.algoritmo || "mldsa65", publicKey: U.b64d(j.publicKey), secretKey: j.secretKey ? U.b64d(j.secretKey) : null };
+    $("#sigAlgSel").value = pqcKeys.sig.alg;
+    updatePqcKeyUI();
+    msg($("#msg"), `Chave de assinatura (${j.algoritmo}) importada.`, "ok");
+  } catch (err) { msg($("#msg"), err.message, "err"); }
+  e.target.value = "";
+};
+
+/* ================= Navegação por Abas ================= */
+function switchTab(t) {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x.dataset.t === t));
+  document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x.id === t));
+  $("#work").style.display = (t === "enc" || t === "dec") ? "" : "none";
+  if (t === "enc" || t === "dec") {
+    if (mode !== t) { mode = t; expectHash = t === "dec" ? expectHash : null; }
+    $("#opTitle").textContent = t === "enc" ? "Encriptar" : "Decriptar";
+    $("#pkgBtn").style.display = t === "enc" ? "" : "none";
+    $("#inTxt").placeholder = t === "enc" ? "Digite o texto a encriptar..." : "Cole o texto encriptado...";
+    renderBar();
+  }
+  if (t === "prof") previewProfile();
+}
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => switchTab(b.dataset.t));
+
+/* ================= Arquivo / Drag-and-Drop ================= */
+const drop = $("#drop");
+drop.onclick = e => { if (e.target !== $("#file")) $("#file").click(); };
+drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); }; drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); if (e.dataTransfer.files[0]) setFile(e.dataTransfer.files[0]); };
+$("#file").onchange = e => e.target.files[0] && setFile(e.target.files[0]);
+function setFile(f) {
+  file = f; $("#textMode").style.display = f ? "none" : ""; $("#fileClr").style.display = f ? "" : "none";
+  $("#fileInfo").textContent = f ? `📄 Modo arquivo: ${f.name} (${(f.size / 1024).toFixed(1)} KB)` : "";
+}
+$("#fileClr").onclick = () => { setFile(null); $("#file").value = ""; };
+
+/* ================= Execução do Pipeline ================= */
+let running = false;
+function renderTechSummary(meta, inLen, outLen) {
+  const box = $("#techSummary"), grid = $("#techGrid");
+  if (!meta) { box.classList.remove("on"); return; }
+  const items = [
+    ["Padrão", meta.padrao || "Clássico"],
+    ["Modo", meta.modo || (mode === "enc" ? "Encriptação" : "Descriptografia")],
+    ["Cifra / Derivação", meta.simetrica || "Cadeia customizada"],
+    ["Encapsulamento", meta.encapsulamento || "N/A"],
+    ["Assinatura PQC", meta.assinatura || "Não aplicada"],
+    ["Status / Tamanho", `${meta.autenticidade || meta.integridade || "OK"} (${inLen}B → ${outLen}B)`]
+  ];
+  grid.innerHTML = items.map(([k, v]) => `<div class="tech-item"><span>${k}</span><strong>${v}</strong></div>`).join("");
+  box.classList.add("on");
+}
+
+async function run() {
+  const m = $("#msg"), pr = $("#prog"), runBtn = $("#runBtn"); m.className = "msg";
+  if (running) return;
+  if (!chain.length) return msg(m, "Adicione ao menos uma etapa à cadeia.", "err");
+  running = true; runBtn.disabled = true; runBtn.textContent = "⏳ Processando…";
+  outBytes = null; $("#outTxt").value = ""; $("#hashes").textContent = ""; lastTechMeta = null; renderTechSummary(null);
+  try {
+    pr.style.display = "block"; pr.value = 0;
+    let b;
+    if (file) { b = new Uint8Array(await file.arrayBuffer()); }
+    else {
+      const t = $("#inTxt").value; if (!t) throw Error("Entrada vazia.");
+      b = (mode === "dec" && $("#b64io").checked) ? (() => { try { return U.b64d(t); } catch { throw Error("Entrada não é Base64 válido (desmarque 'Base64 automático' se necessário)."); } })() : U.s2b(t);
+    }
+    const inLen = b.length;
+    inHash = await U.sha(b);
+    const steps = mode === "enc" ? chain : [...chain].reverse();
+    for (let i = 0; i < steps.length; i++) {
+      const s = steps[i], c = CIPHERS[s.id];
+      try { b = await c[mode](b, s.p); } catch (e) { throw Error(`Etapa "${c.n}": ${e.message}`); }
+      pr.value = (i + 1) / steps.length * 100; await new Promise(r => setTimeout(r));
+    }
+    outBytes = b; const oh = await U.sha(b);
+    if (file) {
+      outName = mode === "enc" ? file.name + ".enc" : file.name.replace(/\.enc$/, "") || "decriptado.bin";
+      $("#outTxt").value = `Arquivo pronto: ${outName} (${b.length} bytes). Clique em "Baixar resultado".`;
+    } else {
+      $("#outTxt").value = (mode === "enc" && $("#b64io").checked) ? U.b64e(b) : U.b2s(b);
+      outName = mode === "enc" ? "texto.enc.txt" : "texto.txt";
+    }
+    renderTechSummary(lastTechMeta, inLen, b.length);
+    let h = `SHA-256 entrada: ${inHash}\nSHA-256 saída:   ${oh}`;
+    if (mode === "dec" && expectHash) { h += oh === expectHash ? "\n✅ Integridade verificada: igual ao original" : "\n❌ Hash difere do original!"; }
+    $("#hashes").innerText = h;
+    msg(m, `Concluído: ${steps.length} etapa(s), ${b.length} bytes.`, "ok");
+    addHist(`${mode === "enc" ? "🔒" : "🔓"} ${file ? file.name : "texto"} · ${steps.map(s => CIPHERS[s.id].n).join("→")}`);
+  } catch (e) { msg(m, e?.message || "Falha inesperada ao processar os dados.", "err"); } finally {
+    running = false; runBtn.disabled = false; runBtn.textContent = "▶ Executar";
+    setTimeout(() => pr.style.display = "none", 400);
+  }
+}
+$("#runBtn").onclick = run;
+
+function download(data, name, type = "application/octet-stream") {
+  const url = URL.createObjectURL(new Blob([data], { type })), a = document.createElement("a");
+  a.href = url; a.download = name; a.hidden = true; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+$("#dlBtn").onclick = () => outBytes ? download(outBytes, outName) : msg($("#msg"), "Nada para baixar ainda.", "warn");
+$("#copyBtn").onclick = async () => {
+  const output = $("#outTxt");
+  if (!output.value) return msg($("#msg"), "Não há resultado para copiar.", "warn");
+  try { await navigator.clipboard.writeText(output.value); msg($("#msg"), "Copiado!", "ok"); }
+  catch { output.focus(); output.select(); const copied = document.execCommand("copy"); msg($("#msg"), copied ? "Copiado!" : "Selecione e copie o resultado manualmente.", copied ? "ok" : "warn"); }
+};
+
+/* ================= Histórico Local ================= */
+const HK = "cifrachain-hist";
+function readHist() {
+  try { const value = JSON.parse(localStorage.getItem(HK) || "[]"); return Array.isArray(value) ? value.filter(x => typeof x === "string").slice(0, 30) : []; }
+  catch { return []; }
+}
+function addHist(t) {
+  try { const h = readHist(); h.unshift(new Date().toLocaleString("pt-BR") + " — " + t); localStorage.setItem(HK, JSON.stringify(h.slice(0, 30))); } catch {}
+  showHist();
+}
+function showHist() {
+  const list = $("#hist"); list.replaceChildren(); const entries = readHist();
+  if (!entries.length) { const li = document.createElement("li"); li.textContent = "Sem operações."; list.append(li); return; }
+  for (const entry of entries) { const li = document.createElement("li"); li.textContent = entry; list.append(li); }
+}
+$("#histClr").onclick = () => { try { localStorage.removeItem(HK); } catch {} showHist(); };
+
+/* ================= Perfis & Pacotes ================= */
+async function buildProfile() {
+  const incl = $("#pKeys").checked, master = $("#pMaster").value;
+  const steps = chain.map(s => { const p = {}, sec = {}; for (const [k, v] of Object.entries(s.p)) (CIPHERS[s.id].p[k]?.secret ? sec : p)[k] = v; return { cifra: s.id, params: p, _sec: sec }; });
+  const prof = { formato: "cifrachain-perfil", versao: 2, nome: $("#pName").value, autor: $("#pAuthor").value, data: new Date().toISOString(), chavesProtegidas: false, chavesIncluidas: incl, cadeia: [] };
+  if (incl && master) {
+    const salt = U.rnd(16), iv = U.rnd(12), k = await deriveKey(master, salt, 200000, "AES-GCM");
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, k, U.s2b(JSON.stringify(steps.map(s => s._sec)))));
+    prof.chavesProtegidas = true; prof.segredos = { alg: "AES-GCM/PBKDF2-SHA256", iteracoes: 200000, salt: U.b64e(salt), iv: U.b64e(iv), dados: U.b64e(ct) };
+  }
+  prof.cadeia = steps.map(s => ({ cifra: s.cifra, params: incl && !master ? { ...s.params, ...s._sec } : s.params }));
+  return prof;
+}
+async function previewProfile() { try { $("#pPrev").value = JSON.stringify(await buildProfile(), null, 2); } catch (e) { $("#pPrev").value = e.message; } }
+["#pName", "#pAuthor", "#pKeys", "#pMaster"].forEach(s => $(s).addEventListener("change", previewProfile));
+$("#expBtn").onclick = async () => {
+  const p = await buildProfile();
+  download(JSON.stringify(p, null, 2), (p.nome || "perfil").replace(/\W+/g, "-") + "-cripto.json", "application/json");
+  msg($("#pmsg"), p.chavesProtegidas ? "Perfil exportado com chaves protegidas pela senha mestre." : p.chavesIncluidas ? "⚠ Perfil exportado com chaves em texto claro." : "Perfil exportado sem chaves.", p.chavesProtegidas || !p.chavesIncluidas ? "ok" : "warn");
+};
+
+async function loadProfile(prof, master) {
+  if (prof.formato !== "cifrachain-perfil" || !Array.isArray(prof.cadeia)) throw Error("Arquivo não é um perfil CifraChain válido.");
+  let secs = null;
+  if (prof.chavesProtegidas) {
+    if (!master) throw Error("Este perfil exige a senha mestre.");
+    const s = prof.segredos, k = await deriveKey(master, U.b64d(s.salt), s.iteracoes, "AES-GCM");
+    try { secs = JSON.parse(U.b2s(new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: U.b64d(s.iv) }, k, U.b64d(s.dados))))); } catch { throw Error("Senha mestre incorreta."); }
+  }
+  chain = prof.cadeia.map((s, i) => { if (!CIPHERS[s.cifra]) throw Error("Cifra desconhecida: " + s.cifra); const st = newStep(s.cifra); Object.assign(st.p, s.params, secs?.[i] || {}); return st; });
+  render();
+}
+$("#impFile").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return; const im = $("#imsg");
+  try {
+    const j = JSON.parse(await f.text());
+    if (j.formato === "cifrachain-pacote") {
+      await loadProfile(j.perfil, $("#iMaster").value);
+      const bytes = U.b64d(j.dados); expectHash = j.sha256Original;
+      file = new File([bytes], j.nomeArquivo || "dados.enc"); setFile(file);
+      switchTab("dec");
+      msg($("#msg"), "Pacote carregado. Verifique suas chaves PQC (se aplicável) e clique em Executar.", "ok");
+    } else { expectHash = null; await loadProfile(j, $("#iMaster").value); msg(im, `Perfil "${j.nome}" importado (${chain.length} etapas).`, "ok"); }
+  } catch (err) { msg(im, err.message, "err"); }
+  e.target.value = "";
+};
+$("#pkgBtn").onclick = async () => {
+  const m = $("#msg");
+  if (!outBytes || mode !== "enc") return msg(m, "Execute uma encriptação primeiro.", "warn");
+  if (!$("#pMaster").value && !confirm("Sem senha mestre (aba Perfis), as chaves da cadeia irão em texto claro no pacote. Continuar?")) return;
+  const pk = { formato: "cifrachain-pacote", versao: 2, perfil: await buildProfile(), nomeArquivo: outName, sha256Original: inHash, dados: U.b64e(outBytes) };
+  download(JSON.stringify(pk), outName + ".pacote.json", "application/json"); msg(m, "Pacote exportado.", "ok");
+};
+
+/* ================= Simulador Quântico QKD (Protocolo BB84) ================= */
+let qkdState = { step: 0, qubits: [] };
+
+function generateBB84Data() {
+  const n = Math.max(8, Math.min(32, Number.parseInt($("#qkdCount").value, 10) || 16));
+  $("#qkdCount").value = n;
+  const eveProb = Number.parseFloat($("#qkdEveMode").value) || 0;
+  const qubits = [];
+  const polMap = { "+0": "↑ (0°)", "+1": "→ (90°)", "×0": "↗ (45°)", "×1": "↘ (135°)" };
+
+  for (let i = 0; i < n; i++) {
+    const aliceBit = U.rnd(1)[0] & 1;
+    const aliceBase = (U.rnd(1)[0] & 1) ? "+" : "×";
+    const photon = polMap[aliceBase + aliceBit];
+
+    let eveIntercepted = Math.random() < eveProb;
+    let eveBase = "-";
+    let transmittedBit = aliceBit;
+    let transmittedBase = aliceBase;
+
+    if (eveIntercepted) {
+      eveBase = (U.rnd(1)[0] & 1) ? "+" : "×";
+      if (eveBase !== aliceBase) {
+        transmittedBit = U.rnd(1)[0] & 1;
+        transmittedBase = eveBase;
+      }
+    }
+
+    const bobBase = (U.rnd(1)[0] & 1) ? "+" : "×";
+    const bobBit = (bobBase === transmittedBase) ? transmittedBit : (U.rnd(1)[0] & 1);
+    const sameBase = aliceBase === bobBase;
+    const bitError = sameBase && (aliceBit !== bobBit);
+
+    qubits.push({ idx: i + 1, aliceBit, aliceBase, photon, eveIntercepted, eveBase, bobBase, bobBit, sameBase, bitError });
+  }
+  qkdState = { step: 1, qubits };
+}
+
+function renderBB84() {
+  const { step, qubits } = qkdState;
+  document.querySelectorAll("#qkdStepCards .qkd-step-card").forEach(c => {
+    c.classList.toggle("active", Number(c.dataset.qstep) === step);
+  });
+
+  const matched = qubits.filter(q => q.sameBase);
+  const errors = matched.filter(q => q.bitError);
+  const qber = matched.length ? ((errors.length / matched.length) * 100) : 0;
+  const compromised = qber > 11;
+
+  $("#mTotal").textContent = qubits.length;
+  $("#mMatched").textContent = step >= 3 ? `${matched.length} / ${qubits.length}` : "—";
+  $("#mQber").textContent = step >= 4 ? `${qber.toFixed(1)}%` : "—";
+  $("#mStatus").textContent = step >= 4 ? (compromised ? "🚨 ESPIÃO!" : "✅ SEGURO") : "Em curso";
+  $("#mStatus").style.color = step >= 4 ? (compromised ? "var(--err)" : "var(--acc)") : "var(--acc2)";
+
+  const alertEl = $("#qkdAlert"), keyEl = $("#qkdKeyBox");
+  if (step >= 4) {
+    if (compromised) {
+      msg(alertEl, `Interceptação detectada! O QBER atingiu ${qber.toFixed(1)}% (acima do limite teórico de 11%). A chave foi descartada por segurança.`, "err");
+      keyEl.textContent = "";
+    } else {
+      msg(alertEl, `Canal quântico íntegro (QBER = ${qber.toFixed(1)}%). Nenhuma perturbação significativa de espião detectada.`, "ok");
+      const rawKey = matched.map(q => q.bobBit).join("");
+      keyEl.textContent = `🔑 Chave Quântica Reconciliada (${rawKey.length} bits): ${rawKey}`;
+    }
+  } else {
+    alertEl.className = "msg";
+    keyEl.textContent = `Passo ${step} de 4 — Clique em "Avançar Passo" ou "Simular Transmissão Completa".`;
+  }
+
+  const tbl = $("#qkdTable");
+  if (!qubits.length) { tbl.innerHTML = ""; return; }
+  const cols = qubits.map(q => `<td>#${q.idx}</td>`).join("");
+  const rAliceBit = qubits.map(q => `<td>${q.aliceBit}</td>`).join("");
+  const rAliceBase = qubits.map(q => `<td>${q.aliceBase}</td>`).join("");
+  const rPhoton = qubits.map(q => `<td>${q.photon}</td>`).join("");
+  const rEve = qubits.map(q => `<td>${step >= 2 ? (q.eveIntercepted ? `👁 (${q.eveBase})` : "—") : "?"}</td>`).join("");
+  const rBobBase = qubits.map(q => `<td>${step >= 3 ? q.bobBase : "?"}</td>`).join("");
+  const rBobBit = qubits.map(q => `<td>${step >= 3 ? q.bobBit : "?"}</td>`).join("");
+  const rMatch = qubits.map(q => {
+    if (step < 3) return "<td>—</td>";
+    if (!q.sameBase) return `<td class="qkd-discard">Descartado</td>`;
+    if (step >= 4 && q.bitError) return `<td class="qkd-err">Erro (Eve!)</td>`;
+    return `<td class="qkd-match">Bit ${q.bobBit}</td>`;
+  }).join("");
+
+  tbl.innerHTML = `
+    <tr><th>Qubit</th>${cols}</tr>
+    <tr><th>Bit de Alice</th>${rAliceBit}</tr>
+    <tr><th>Base de Alice</th>${rAliceBase}</tr>
+    <tr><th>Polarização</th>${rPhoton}</tr>
+    <tr><th>Espião (Eve)</th>${rEve}</tr>
+    <tr><th>Base de Bob</th>${rBobBase}</tr>
+    <tr><th>Medição Bob</th>${rBobBit}</tr>
+    <tr><th>Reconciliação</th>${rMatch}</tr>
+  `;
+}
+
+$("#qkdRunAll").onclick = () => { generateBB84Data(); qkdState.step = 4; renderBB84(); };
+$("#qkdNextStep").onclick = () => {
+  if (!qkdState.qubits.length || qkdState.step >= 4) generateBB84Data();
+  else qkdState.step++;
+  renderBB84();
+};
+
+/* ================= Modal Inicial & Tour Guiado Spotlight ================= */
+const TOUR_KEY = "cifrachain-tour-v2";
+const TOUR_STEPS = [
+  {
+    tab: "enc",
+    target: "#tour-chain",
+    title: "1. Cadeia de Cifras & Presets PQC",
+    desc: "Adicione, reordene ou use os botões 'Preset Híbrido PQC' e 'Preset NIST PQC' para montar pipelines com ML-KEM-768 (FIPS 203), ML-DSA-65 (FIPS 204) e AES-256-GCM."
+  },
+  {
+    tab: "enc",
+    target: "#tour-pqc-keys",
+    title: "2. Gerenciador de Chaves Pós-Quânticas",
+    desc: "Gere pares de chaves resistentes a computadores quânticos (FIPS 203, 204 e 205), exporte sua chave pública para receber arquivos ou importe chaves de contatos."
+  },
+  {
+    tab: "enc",
+    target: "#tour-io",
+    title: "3. Arquivos ou Texto 100% Locais",
+    desc: "Arraste qualquer arquivo ou digite um texto e clique em Executar. Nenhum dado é enviado a servidores; você também pode exportar um pacote completo para descriptografia."
+  },
+  {
+    tab: "qkd",
+    target: "#qkd",
+    title: "4. Simulador Quântico (Protocolo BB84)",
+    desc: "Nesta aba separada você experimenta a física quântica na prática: envie fótons polarizados, ative o espião 'Eve' e veja como o índice QBER detecta interceptações."
+  },
+  {
+    tab: "prof",
+    target: "#prof",
+    title: "5. Perfis & Pacotes Protegidos",
+    desc: "Salve e compartilhe suas configurações protegidas por senha mestre (AES-GCM + PBKDF2) ou importe pacotes prontos na aba Decriptar."
+  }
+];
+
+let tourIdx = 0;
+const tourLayer = $("#tourLayer"), tourSpot = $("#tourSpot"), tourCard = $("#tourCard");
+
+function positionTour() {
+  const step = TOUR_STEPS[tourIdx];
+  const el = document.querySelector(step.target);
+  if (!el) return;
+  el.scrollIntoView({ behavior: "smooth", block: "center" });
+  const rect = el.getBoundingClientRect();
+  const pad = 6;
+  const top = Math.max(8, rect.top - pad);
+  const left = Math.max(8, rect.left - pad);
+  const width = Math.min(window.innerWidth - 16, rect.width + pad * 2);
+  const height = Math.min(window.innerHeight - 16, rect.height + pad * 2);
+
+  tourSpot.style.top = top + "px";
+  tourSpot.style.left = left + "px";
+  tourSpot.style.width = width + "px";
+  tourSpot.style.height = height + "px";
+
+  const cardW = Math.min(350, window.innerWidth - 24);
+  let cardTop = rect.bottom + 14;
+  if (cardTop + 185 > window.innerHeight) {
+    cardTop = Math.max(12, rect.top - 190);
+  }
+  let cardLeft = Math.max(12, Math.min(window.innerWidth - cardW - 12, rect.left));
+  tourCard.style.top = cardTop + "px";
+  tourCard.style.left = cardLeft + "px";
+}
+
+function showTourStep(idx) {
+  tourIdx = idx;
+  const step = TOUR_STEPS[tourIdx];
+  switchTab(step.tab);
+  $("#tourStepLabel").textContent = `Passo ${tourIdx + 1} de ${TOUR_STEPS.length}`;
+  $("#tourTitle").textContent = step.title;
+  $("#tourDesc").textContent = step.desc;
+  $("#tourPrevBtn").style.visibility = tourIdx === 0 ? "hidden" : "visible";
+  $("#tourNextBtn").textContent = tourIdx === TOUR_STEPS.length - 1 ? "Concluir ✓" : "Próximo →";
+  tourLayer.classList.add("on");
+  requestAnimationFrame(() => setTimeout(positionTour, 60));
+}
+
+function closeTour() {
+  tourLayer.classList.remove("on");
+  switchTab("enc");
+  try { localStorage.setItem(TOUR_KEY, "done"); } catch {}
+}
+
+$("#startTourBtn").onclick = () => {
+  $("#welcomeModal").classList.remove("on");
+  showTourStep(0);
+};
+$("#skipTourBtn").onclick = () => {
+  $("#welcomeModal").classList.remove("on");
+  try { localStorage.setItem(TOUR_KEY, "done"); } catch {}
+};
+$("#openTourBtn").onclick = () => showTourStep(0);
+$("#tourCloseBtn").onclick = closeTour;
+$("#tourPrevBtn").onclick = () => { if (tourIdx > 0) showTourStep(tourIdx - 1); };
+$("#tourNextBtn").onclick = () => { if (tourIdx < TOUR_STEPS.length - 1) showTourStep(tourIdx + 1); else closeTour(); };
+window.addEventListener("resize", () => { if (tourLayer.classList.contains("on")) positionTour(); });
+
+/* ================= Inicialização ================= */
+render();
+showHist();
+updatePqcKeyUI();
+generateBB84Data();
+qkdState.step = 4;
+renderBB84();
+initPQC();
+
+try {
+  if (!localStorage.getItem(TOUR_KEY)) {
+    $("#welcomeModal").classList.add("on");
+  }
+} catch {}
+</script>
+</body>
+</html>
